@@ -1339,7 +1339,7 @@ void ClipboardBrowser::moveToClipboard(const QModelIndex &ind)
         moveToClipboard(QModelIndexList() << ind);
 }
 
-void ClipboardBrowser::moveToClipboard(const QModelIndexList &indexes)
+QVariantMap ClipboardBrowser::moveToClipboard(const QModelIndexList &indexes)
 {
     const auto data = copyIndexes(indexes);
 
@@ -1351,6 +1351,7 @@ void ClipboardBrowser::moveToClipboard(const QModelIndexList &indexes)
     }
 
     emit changeClipboard(data);
+    return data;
 }
 
 void ClipboardBrowser::editNew(const QString &format, const QByteArray &content, bool changeClipboard)

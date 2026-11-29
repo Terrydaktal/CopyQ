@@ -2175,10 +2175,10 @@ void MainWindow::activateMenuItem(ClipboardBrowserPlaceholder *placeholder, cons
         }
     }
 
-    if ( QGuiApplication::queryKeyboardModifiers().testFlag(Qt::ShiftModifier) )
-        setClipboard( createDataMap(mimeText, data.value(mimeText) ) );
-    else
-        setClipboard(data);
+    const auto clipboardData = QGuiApplication::queryKeyboardModifiers().testFlag(Qt::ShiftModifier)
+        ? createDataMap(mimeText, data.value(mimeText))
+        : data;
+    setClipboard(clipboardData);
 
     if (!m_windowForMenuPaste)
         updateFocusWindows();
@@ -2195,7 +2195,7 @@ void MainWindow::activateMenuItem(ClipboardBrowserPlaceholder *placeholder, cons
 
         if (isScriptOverridden(ScriptOverrides::Paste)) {
             COPYQ_LOG("Pasting item with paste()");
-            runScript(QStringLiteral("paste()"));
+            runScript(QStringLiteral("paste()"), clipboardData);
         } else if (lastWindow) {
             COPYQ_LOG( QStringLiteral("Pasting item from tray menu to: %1")
                        .arg(lastWindow->getTitle()) );
@@ -3806,7 +3806,7 @@ void MainWindow::activateCurrentItemHelper()
     // Copy current item or selection to clipboard.
     // While clipboard is being set (in separate process)
     // activate target window for pasting.
-    c->moveToClipboard();
+    const auto clipboardData = c->moveToClipboard(c->selectionModel()->selectedIndexes());
 
     if ( m_options.activateCloses() )
         hideWindow();
@@ -3819,7 +3819,7 @@ void MainWindow::activateCurrentItemHelper()
     if (paste) {
         if (isScriptOverridden(ScriptOverrides::Paste)) {
             COPYQ_LOG("Pasting item with paste()");
-            runScript(QStringLiteral("paste()"));
+            runScript(QStringLiteral("paste()"), clipboardData);
         } else if (lastWindow) {
             COPYQ_LOG( QStringLiteral("Pasting item from main window to: %1")
                        .arg(lastWindow->getTitle()) );

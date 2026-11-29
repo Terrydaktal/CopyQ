@@ -140,8 +140,8 @@ class ClipboardBrowser final : public QListView
         void keyEvent(QKeyEvent *event) { keyPressEvent(event); }
         /** Move item to clipboard. */
         void moveToClipboard(const QModelIndex &ind);
-        /** Move items to clipboard. */
-        void moveToClipboard(const QModelIndexList &indexes);
+        /** Move items to clipboard and return the exported data. */
+        QVariantMap moveToClipboard(const QModelIndexList &indexes);
         /** Show only items matching the regular expression. */
         void filterItems(const ItemFilterPtr &filter);
         /** Open editor. */

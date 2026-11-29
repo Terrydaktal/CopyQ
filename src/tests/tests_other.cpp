@@ -10,6 +10,9 @@
 #include "common/version.h"
 #include "gui/windowgeometryguard.h"
 
+#include <QBuffer>
+#include <QCryptographicHash>
+#include <QImage>
 #include <QProcess>
 
 #include <algorithm>
@@ -626,6 +629,84 @@ void CoreTests::pasteFromMainWindow()
             KEYS("focus::QLineEdit'TEST'<.*:QDialog" << "ENTER");
         }
     );
+}
+
+void CoreTests::pasteFromMainWindowWithDelayedProvider()
+{
+    RUN("config"
+        << "activate_closes" << "true"
+        << "activate_focuses" << "true"
+        << "activate_pastes" << "true",
+        "activate_closes=true\n"
+        "activate_focuses=true\n"
+        "activate_pastes=true\n");
+
+    RUN("copy('PREVIOUS_CLIPBOARD')", "true\n");
+    WAIT_FOR_CLIPBOARD("PREVIOUS_CLIPBOARD");
+    // The first activation must paste the older item even with a slow provider.
+    RUN(R"(
+        setCommands([{
+            isScript: true,
+            cmd: `
+                var originalProvideClipboard = global.provideClipboard;
+                global.provideClipboard = function() {
+                    sleep(500);
+                    originalProvideClipboard();
+                };
+            `
+        }])
+    )", "");
+    RUN("add('FIRST_CLICK'); add('NEWER_ITEM')", "");
+    RUN("hide", "");
+    RUN_MULTIPLE(
+        [&]{ RUN("dialog('text')", "FIRST_CLICK\n"); },
+        [&]{
+            KEYS("focus::QLineEdit<.*:QDialog");
+            RUN("show", "");
+            RUN("selectItems(1)", "true\n");
+            KEYS(clipboardBrowserId << "ENTER");
+            WAIT_FOR_CLIPBOARD("FIRST_CLICK");
+            KEYS("focus::QLineEdit'FIRST_CLICK'<.*:QDialog" << "ENTER");
+        }
+    );
+}
+
+void CoreTests::pasteFromMainWindowWithImageContext()
+{
+    QImage image(2, 2, QImage::Format_RGB32);
+    image.fill(Qt::red);
+    QBuffer buffer;
+    QVERIFY(buffer.open(QIODevice::WriteOnly));
+    QVERIFY(image.save(&buffer, "PNG"));
+    const auto png = buffer.data();
+    const auto expectedHash = QCryptographicHash::hash(png, QCryptographicHash::Sha256).toHex();
+
+    RUN("config" << "activate_closes" << "false"
+        << "activate_focuses" << "false" << "activate_pastes" << "true",
+        "activate_closes=false\nactivate_focuses=false\nactivate_pastes=true\n");
+    RUN(R"(
+        setCommands([{
+            isScript: true,
+            cmd: `global.paste = function() {
+                settings('activated-image-hash', str(sha256sum(data('image/png'))));
+            };`
+        }])
+    )", "");
+    RUN(QStringLiteral("add({'image/png': fromBase64('%1')}); add('NEWER_TEXT')")
+        .arg(QString::fromLatin1(png.toBase64())), "");
+    RUN("copy('TEXT_AFTER_SCREENSHOT')", "true\n");
+    WAIT_FOR_CLIPBOARD("TEXT_AFTER_SCREENSHOT");
+    RUN("sha256sum(read('image/png', 1))", expectedHash + '\n');
+    RUN("show", "");
+    RUN("selectItems(1)", "true\n");
+    KEYS(clipboardBrowserId << "ENTER");
+    WAIT_ON_OUTPUT("settings('activated-image-hash')", expectedHash + '\n');
+
+    RUN("settings('activated-image-hash', ''); add('ANOTHER_NEWER_ITEM')", "");
+    RUN("show", "");
+    RUN("selectItems(1)", "true\n");
+    KEYS(clipboardBrowserId << "ENTER");
+    WAIT_ON_OUTPUT("settings('activated-image-hash')", expectedHash + '\n');
 }
 
 void CoreTests::pasteNext()

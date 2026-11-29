@@ -221,6 +221,8 @@ private slots:
     void openAndSavePreferences();
 
     void pasteFromMainWindow();
+    void pasteFromMainWindowWithDelayedProvider();
+    void pasteFromMainWindowWithImageContext();
 
     void tray();
     void menu();
